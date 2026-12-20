@@ -281,6 +281,24 @@ function register_field_group( $field_group ) {
  * @return  boolean
  */
 function acf_remove_local_field_group( $key = '' ) {
+	if ( acf_is_local_field_group( $key ) ) {
+		$fields_store  = acf_get_local_store( 'fields' );
+		$remove_fields = function ( $parent_key ) use ( &$remove_fields, $fields_store ) {
+			$fields = $fields_store->query(
+				array(
+					'parent' => $parent_key,
+				)
+			);
+
+			foreach ( $fields as $field_store_key => $field ) {
+				$remove_fields( $field['key'] );
+				$fields_store->remove( $field_store_key );
+			}
+		};
+
+		$remove_fields( $key );
+	}
+
 	return acf_remove_local_internal_post_type( $key, 'acf-field-group' );
 }
 

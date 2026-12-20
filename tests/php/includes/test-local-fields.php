@@ -466,13 +466,9 @@ class Test_Local_Fields extends BaseTestCase {
 	}
 
 	/**
-	 * Test removing a field group does not remove its registered fields.
-	 *
-	 * NOTE: documents current behavior — possible bug: acf_remove_local_field_group()
-	 * only removes the group from the local store, leaving its (now orphaned) fields
-	 * registered in the local-fields store. Tracked in #458.
+	 * Test removing a field group removes its fields recursively.
 	 */
-	public function test_remove_local_field_group_leaves_fields_registered() {
+	public function test_remove_local_field_group_removes_fields_recursively() {
 		acf_add_local_field_group(
 			$this->make_group(
 				'group_orphan_test',
@@ -483,13 +479,55 @@ class Test_Local_Fields extends BaseTestCase {
 						'name'  => 'orphan',
 						'type'  => 'text',
 					),
+					array(
+						'key'        => 'field_orphan_repeater',
+						'label'      => 'Orphan Repeater',
+						'name'       => 'orphan_repeater',
+						'type'       => 'repeater',
+						'sub_fields' => array(
+							array(
+								'key'   => 'field_orphan_subfield',
+								'label' => 'Orphan Subfield',
+								'name'  => 'orphan_subfield',
+								'type'  => 'text',
+							),
+						),
+					),
 				)
 			)
 		);
 
 		acf_remove_local_field_group( 'group_orphan_test' );
 
-		$this->assertTrue( acf_is_local_field( 'field_orphan' ), 'Fields remain after their group is removed' );
+		foreach (
+			array(
+				'field_orphan'          => 'orphan',
+				'field_orphan_repeater' => 'orphan_repeater',
+				'field_orphan_subfield' => 'orphan_subfield',
+			) as $field_key => $field_name
+		) {
+			$this->assertFalse( acf_is_local_field( $field_key ), 'Field should be removed by key' );
+			$this->assertFalse( acf_is_local_field( $field_name ), 'Field should be removed by name' );
+			$this->assertNull( acf_get_local_field( $field_key ), 'Field lookup should return null after removal' );
+		}
+	}
+
+	/**
+	 * Test removing a group that is not registered leaves unrelated fields intact.
+	 */
+	public function test_remove_nonexistent_local_field_group_leaves_fields_registered() {
+		acf_add_local_field(
+			array(
+				'key'    => 'field_unrelated',
+				'name'   => 'unrelated',
+				'type'   => 'text',
+				'parent' => 'group_missing',
+			)
+		);
+
+		acf_remove_local_field_group( 'group_missing' );
+
+		$this->assertTrue( acf_is_local_field( 'field_unrelated' ) );
 	}
 
 	// =========================================================================
